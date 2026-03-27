@@ -110,9 +110,12 @@ body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;background:linear-gra
 
 #score-board{background:var(--glass);backdrop-filter:blur(12px);border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 2px 12px rgba(0,0,0,.06);border:1.5px solid rgba(255,255,255,.25)}
 #score-board h3{text-align:center;margin-bottom:8px;font-weight:700;color:var(--accent);font-size:.9em}
-#score-table{width:100%;border-collapse:collapse;font-size:.85em}
-#score-table th,#score-table td{padding:6px 8px;text-align:center;border-bottom:1px solid rgba(0,0,0,.06)}
-#score-table th{color:var(--accent);font-weight:700}
+#round-count{font-size:.8em;font-weight:700;color:var(--accent);border-bottom:none;padding-top:8px}
+#score-table{width:100%;border-collapse:collapse;font-size:.85em;table-layout:fixed}
+#score-table th,#score-table td{padding:8px 12px;text-align:center;border-bottom:1px solid rgba(0,0,0,.06)}
+#score-table th{color:var(--accent);font-weight:700;font-size:.8em;letter-spacing:.5px}
+#score-table td{font-weight:700}
+#score-table tfoot td{border-bottom:none}
 
 #round-result{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);z-index:100;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 #round-result.show{display:flex}
@@ -259,7 +262,11 @@ body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;background:linear-gra
       <div id="players-container"></div>
       <div id="score-board">
         <h3>スコアボード</h3>
-        <table id="score-table"><thead><tr><th>プレイヤー</th><th>ラウンド</th><th>合計</th></tr></thead><tbody></tbody></table>
+        <table id="score-table">
+          <thead><tr><th>プレイヤー</th><th>合計</th></tr></thead>
+          <tbody></tbody>
+          <tfoot><tr><td colspan="2" id="round-count"></td></tr></tfoot>
+        </table>
       </div>
     </div>
     <div id="side-ref">
@@ -396,10 +403,11 @@ function evalN5(cards){
 }
 function evalJ5(nm,jc){
   let best={rank:-1,score:-1};const tc=[];
-  for(const s of SUITS)for(const r of RANKS)tc.push({suit:s,rank:r,isJoker:false});
+  const have=new Set(nm.map(c=>c.rank+c.suit));
+  for(const s of SUITS)for(const r of RANKS)if(!have.has(r+s))tc.push({suit:s,rank:r,isJoker:false});
   if(jc===1){for(const t of tc){const e=evalN5([...nm,t]);if(cmpE(e,best)>0)best=e}}
   else if(jc===2){for(const t1 of tc)for(const t2 of tc){const e=evalN5([...nm,t1,t2]);if(cmpE(e,best)>0)best=e}}
-  else{/* 3+ jokers: best possible is royal flush */best={rank:9,score:14,name:'ロイヤルフラッシュ'}}
+  else{best={rank:9,score:14,name:'ロイヤルフラッシュ'}}
   return best;
 }
 function evaluateHand3(cards){
@@ -415,7 +423,8 @@ function evalN3(cards){
 }
 function evalJ3(nm,jc){
   let best={rank:-1,score:-1};const tc=[];
-  for(const s of SUITS)for(const r of RANKS)tc.push({suit:s,rank:r,isJoker:false});
+  const have=new Set(nm.map(c=>c.rank+c.suit));
+  for(const s of SUITS)for(const r of RANKS)if(!have.has(r+s))tc.push({suit:s,rank:r,isJoker:false});
   if(jc===1){for(const t of tc){const e=evalN3([...nm,t]);if(cmpE(e,best)>0)best=e}}
   else if(jc===2){for(const t1 of tc)for(const t2 of tc){const e=evalN3([...nm,t1,t2]);if(cmpE(e,best)>0)best=e}}
   else best={rank:3,score:14,name:'スリーカード'};
@@ -499,7 +508,7 @@ function scoreRound(){
       det[j].rowWins.front++;det[j].rowWins.middle++;det[j].rowWins.back++;
       det[i].rowLosses.front++;det[i].rowLosses.middle++;det[i].rowLosses.back++;
       det[j].scoop++;det[i].scooped++;
-      det[j].rowNet+=3;det[i].rowNet-=3;det[j].scoop;det[i].scooped;
+      det[j].rowNet+=3;det[i].rowNet-=3;
       det[j].royaltyNet+=ry[j];
       continue;
     }
@@ -770,7 +779,10 @@ function updateBtns(){
 }
 
 function setMsg(t){$('msg-bar').textContent=t}
-function updateSB(){document.querySelector('#score-table tbody').innerHTML=G.players.map((p,i)=>`<tr><td>${p.name}</td><td>${p.score||0}</td><td>${G.totalScores[i]}</td></tr>`).join('')}
+function updateSB(){
+  $('round-count').textContent=`${G.round} ラウンド目`;
+  document.querySelector('#score-table tbody').innerHTML=G.players.map((p,i)=>`<tr><td>${p.name}</td><td>${G.totalScores[i]}</td></tr>`).join('');
+}
 
 // ===== GAME FLOW =====
 function startRound(){
@@ -778,7 +790,7 @@ function startRound(){
   let jk=0;G.deck.forEach(c=>{if(c.isJoker)c._id=jk++});
   G.phase='initial';G.roundOver=false;G.currentPlayer=0;G.placedThisTurn=0;G.selectedCards=[];
   const anyFL=G.players.some(p=>p.fantasyland);
-  for(const p of G.players){p.hand=[];p.front=[];p.middle=[];p.back=[];p.score=0}
+  for(const p of G.players){p.hand=[];p.front=[];p.middle=[];p.back=[]}
   for(const p of G.players){
     if(p.fantasyland&&p.flCards>0){
       // Deal FL cards
